@@ -24,7 +24,9 @@ url = getattr(_package, '__url__', '(none)')
 packages = ['dust_filter', 'dust_filter.mdsutils']
 package_dir = {'dust_filter':'dust_filter',
                'dust_filter.mdsutils':'dust_filter/mdsutils'}
-package_data= {'dust_filter': ['VERSION', 'DATE']}
+package_data= {'dust_filter': ['VERSION', 'DATE',
+                                'templates/*.html',
+                                'static/*']}
 scripts = ['df2000']
 data_files = [
     #('share/doc/' + name + '-' + version, ['README', 'TODO', 'ChangeLog']),
