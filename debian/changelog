@@ -1,0 +1,8 @@
+df2000 (0.0.1) stable; urgency=low
+
+  * Initial Debian package
+  * Add systemd service for automatic startup on boot
+  * Add persistent settings for thresholds and mode
+  * Merge production fixes from remote RPi
+
+ -- DF2000 maintainer <df2000@example.com>  Sun, 03 Nov 2025 12:45:00 -0500
