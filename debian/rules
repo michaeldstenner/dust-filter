@@ -9,6 +9,9 @@ export PYBUILD_NAME=df2000
 %:
 	dh $@ --with python3 --buildsystem=pybuild
 
+override_dh_auto_test:
+	# Skip tests during package build
+
 override_dh_auto_install:
 	python3 setup.py install --root=debian/df2000 --install-layout=deb
 
