@@ -1,0 +1,23 @@
+Source: df2000
+Section: utils
+Priority: optional
+Maintainer: DF2000 maintainer <df2000@example.com>
+Build-Depends: debhelper (>= 9), python3, dh-python
+Standards-Version: 3.9.8
+Homepage: https://github.com/mstenner/dust-filter
+
+Package: df2000
+Architecture: all
+Depends: ${python3:Depends}, ${misc:Depends},
+         python3,
+         python3-pigpio,
+         python3-flask,
+         python3-matplotlib,
+         python3-yaml,
+         pigpiod
+Description: Dust Filter 2000 - dust sensor monitoring and control
+ DF2000 is a Raspberry Pi-based dust sensor monitoring and filtration
+ control system. It reads air quality data from a Shinyei PPD42NS dust
+ sensor and automatically controls a multi-speed fan motor based on
+ configurable thresholds. The system includes a web interface for
+ monitoring and control, data logging, and visualization capabilities.

@@ -1,0 +1,41 @@
+#!/bin/bash
+# postinst script for df2000
+
+set -e
+
+case "$1" in
+    configure)
+        # Create log directory if it doesn't exist
+        mkdir -p /var/log/df2000
+        chmod 755 /var/log/df2000
+
+        # Create data/log directory in /var/log/df2000
+        mkdir -p /var/log/df2000/log
+        chmod 755 /var/log/df2000/log
+
+        # Create runtime state directory for persistent settings
+        mkdir -p /var/lib/df2000
+        chmod 755 /var/lib/df2000
+
+        # Reload systemd daemon to pick up new service file
+        systemctl daemon-reload
+
+        # Enable the service to start on boot
+        systemctl enable df2000.service
+
+        # Ask if we should start the service now
+        echo "df2000 has been installed and enabled to start on boot."
+        echo "To start the service now, run: sudo systemctl start df2000"
+        echo "To view status: sudo systemctl status df2000"
+        ;;
+
+    abort-upgrade|abort-remove|abort-deconfigure)
+        ;;
+
+    *)
+        echo "postinst called with unknown argument \`$1'" >&2
+        exit 1
+        ;;
+esac
+
+exit 0

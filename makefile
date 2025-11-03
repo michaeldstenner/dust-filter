@@ -58,12 +58,33 @@ rpm: .rpm.build FORCE
 	python setup.py --version=$(VERSION) bdist_rpm
 	touch .rpm.build
 
-deb: .deb.build FORCE
-.deb.build: $(SDIST_DEPS) setup.cfg
+deb: deb-source FORCE
+	@echo "========================================"
+	@echo "Debian source package created in dist/"
+	@echo "To build on Raspberry Pi:"
+	@echo "  1. Copy dist/DF2000-$(VERSION).tar.gz to RPi"
+	@echo "  2. Extract: tar xzf DF2000-$(VERSION).tar.gz"
+	@echo "  3. cd DF2000-$(VERSION)"
+	@echo "  4. Build: dpkg-buildpackage -us -uc"
+	@echo "  5. Install: sudo dpkg -i ../df2000_*.deb"
+	@echo "========================================"
+
+deb-source: .deb-source.build FORCE
+.deb-source.build: $(SDIST_DEPS) debian/control debian/rules
 	echo $(VERSION) > $(VERSIONFILE)
 	echo $(DATE) > $(DATEFILE)
-	python setup.py --version=$(VERSION) bdist_deb
-	touch .deb.build
+	mkdir -p dist
+	mkdir -p build/DF2000-$(VERSION)
+	cp -r $(PACKAGE) debian config docs setup.py makefile MANIFEST.in \
+		df2000 plotdust README.md build/DF2000-$(VERSION)/
+	cd build && tar czf ../dist/DF2000-$(VERSION).tar.gz \
+		--exclude='.git' \
+		--exclude='*.pyc' \
+		--exclude='__pycache__' \
+		--exclude='.*.build' \
+		DF2000-$(VERSION)
+	/bin/rm -rf build/DF2000-$(VERSION)
+	touch .deb-source.build
 
 clean:
 	/bin/rm -rf sdist dist build .*.build $(CLEAN_FILES)

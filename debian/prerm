@@ -1,0 +1,30 @@
+#!/bin/bash
+# prerm script for df2000
+
+set -e
+
+case "$1" in
+    remove|upgrade|deconfigure)
+        # Stop the service if it's running
+        if systemctl is-active --quiet df2000.service; then
+            echo "Stopping df2000 service..."
+            systemctl stop df2000.service
+        fi
+
+        # Disable the service
+        if systemctl is-enabled --quiet df2000.service; then
+            echo "Disabling df2000 service..."
+            systemctl disable df2000.service
+        fi
+        ;;
+
+    failed-upgrade)
+        ;;
+
+    *)
+        echo "prerm called with unknown argument \`$1'" >&2
+        exit 1
+        ;;
+esac
+
+exit 0

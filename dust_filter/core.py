@@ -2,6 +2,7 @@
 #!/usr/bin/python3
 
 import sys
+import os
 import time
 import csv
 import multiprocessing
@@ -27,6 +28,7 @@ thresholds: [0.02, 0.04, 0.08, 0.16]
 mode: Auto  # Auto, Off, Low, Med, High
 data_prefix: log/dust_
 log_prefix: log/dust.log
+runtime_settings_path: /var/lib/df2000/runtime-settings.yaml
 mock: false
 mock_start: 1589722589.97081
 mock_speed: 1.0
@@ -88,6 +90,8 @@ class DustFilter(object):
           help='use mock hardware and data for testing')
         a('-C', '--conf',
           help='append FILE to the config file path')
+        a('--ignore-runtime-state', action='store_true',
+          help='ignore runtime settings (use config files only)')
         a('--dump-config', action='store_true',
           help='dump the config and exit')
         args = p.parse_args()
@@ -95,7 +99,29 @@ class DustFilter(object):
         if c_cl.conf: CONFIG_PATH.append(c_cl.conf)
         c_files = config.load_config_files(CONFIG_PATH)
         c_default = config.load_config(DEFAULT_CONFIG, source='<default>')
-        configs = [c_default] + c_files + [c_cl]
+
+        # Load runtime settings if not ignored
+        c_runtime = None
+        if not c_cl.get('ignore_runtime_state'):
+            # Need to do a preliminary merge to get runtime_settings_path
+            temp_conf = config.merge_configs([c_default] + c_files)
+            runtime_path = temp_conf.runtime_settings_path
+            if os.path.exists(runtime_path):
+                try:
+                    c_runtime = config.load_config_file(
+                        runtime_path, source='<runtime>')
+                    logging.info('loaded runtime settings from %s', runtime_path)
+                except Exception as e:
+                    logging.warning('failed to load runtime settings from %s: %s',
+                                    runtime_path, e)
+
+        # Build final config with proper precedence:
+        # default -> files -> runtime -> command line
+        configs = [c_default] + c_files
+        if c_runtime:
+            configs.append(c_runtime)
+        configs.append(c_cl)
+
         self.conf = config.merge_configs(configs)
         self.conf._configs = configs
         if self.conf.dump_config:
@@ -109,8 +135,33 @@ class DustFilter(object):
         sys.exit()
 
     def dump_config(self):
-        # save mode and thresholds
-        pass
+        """Save runtime-changeable settings (mode and thresholds) to disk"""
+        runtime_path = self.conf.runtime_settings_path
+
+        # Create directory if it doesn't exist
+        runtime_dir = os.path.dirname(runtime_path)
+        if not os.path.exists(runtime_dir):
+            try:
+                os.makedirs(runtime_dir, mode=0o755)
+                logging.info('created runtime settings directory: %s', runtime_dir)
+            except Exception as e:
+                logging.error('failed to create runtime settings directory %s: %s',
+                              runtime_dir, e)
+                return
+
+        # Build runtime settings dict (only web-changeable values)
+        runtime_settings = config.AttrDict()
+        runtime_settings.mode = self.conf.mode
+        runtime_settings.thresholds = self.conf.thresholds
+
+        # Write to file
+        try:
+            with open(runtime_path, 'w') as f:
+                f.write(runtime_settings.to_yaml())
+            logging.info('saved runtime settings to %s', runtime_path)
+        except Exception as e:
+            logging.error('failed to save runtime settings to %s: %s',
+                          runtime_path, e)
 
     def read_sensor(self):
         t = self._time()
@@ -202,6 +253,7 @@ class DustFilter(object):
                      oldmode, self.conf.mode)
         if self.conf.mode == 'Auto': self.motor.set(self.level)
         else:                        self.motor.set(self.conf.mode)
+        self.dump_config()
 
     def _web_settings(self, settings=None):
         if settings is not None:
