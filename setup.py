@@ -28,7 +28,7 @@ package_data= {'dust_filter': ['VERSION', 'DATE']}
 scripts = ['df2000']
 data_files = [
     #('share/doc/' + name + '-' + version, ['README', 'TODO', 'ChangeLog']),
-    ('share/man/man1/', ['docs/df2000.1.gz']),
+    #('share/man/man1/', ['docs/df2000.1.gz']),  # TODO: build man page
     ('/var/log/df2000/', []),
     ('/etc/', ['config/df2000.yaml']),
     ('/usr/lib/systemd/system/', ['config/df2000.service'])
