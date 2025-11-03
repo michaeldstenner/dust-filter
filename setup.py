@@ -66,7 +66,7 @@ cmdclass = {
 # load up distutils
 if __name__ == '__main__':
     config = globals().copy()
-    keys = list(config)
+    keys = list(config.keys())
     for k in keys:
     #print '%-20s -> %s' % (k, config[k])
         if k.startswith('_'): del config[k]
