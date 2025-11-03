@@ -86,9 +86,25 @@ deb-source: .deb-source.build FORCE
 	/bin/rm -rf build/DF2000-$(VERSION)
 	touch .deb-source.build
 
-clean:
-	/bin/rm -rf sdist dist build .*.build $(CLEAN_FILES)
+ clean:
+	/bin/rm -rf sdist dist build .*.build
 	$(MAKE) -C docs clean
+
+########################################################################
+# Remote build target
+
+RPi_HOST ?= pi@dust-filter.local
+
+rbuild: deb-source
+	@echo "Building .deb on $(RPi_HOST)..."
+	scp dist/DF2000-$(VERSION).tar.gz $(RPi_HOST):~
+	ssh $(RPi_HOST) '\
+		cd ~ && \
+		rm -rf DF2000-$(VERSION) && \
+		tar xzf DF2000-$(VERSION).tar.gz && \
+		cd DF2000-$(VERSION) && \
+		dpkg-buildpackage -us -uc'
+	@echo "Build complete. .deb is at $(RPi_HOST):~/df2000_*.deb"
 
 ########################################################################
 # development, release, and convenience targets
