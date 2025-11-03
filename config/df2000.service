@@ -1,7 +1,7 @@
 [Unit]
 Description=df2000
-After=pigpio.service
-Requires=pigpio.service
+After=network.target pigpiod.service
+Wants=pigpiod.service
 
 [Service]
 TimeoutStartSec=0
