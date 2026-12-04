@@ -1,0 +1,11 @@
+# dust-filter deploy settings: copy to ~/.config/dust-filter/deploy.conf
+# (or point DF2000_DEPLOY_CONF at it). Keep the real file out of git.
+# Read by deploy/harden-pi.sh (sourced as sh) and by the makefile's
+# rbuild target (included as make), so: KEY=value, no quotes, no spaces.
+
+# ssh target for the Pi
+PI_HOST=pi@192.0.2.10
+
+# Notes for rebuilding the Pi (comments; nothing reads them):
+# - static DHCP lease: 192.0.2.10 on the router, MAC 02:00:00:00:00:01
+# - Wi-Fi: example-ssid (2.4 GHz)

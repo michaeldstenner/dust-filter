@@ -93,7 +93,12 @@ deb-source: .deb-source.build FORCE
 ########################################################################
 # Remote build target
 
-RPi_HOST ?= pi@dust-filter.local
+# The target comes from PI_HOST in the local deploy config (not in git;
+# template: deploy/deploy.conf.example), or `make rbuild RPi_HOST=...`.
+DEPLOY_CONF ?= $(HOME)/.config/dust-filter/deploy.conf
+-include $(DEPLOY_CONF)
+PI_HOST ?= pi@dust-filter.local
+RPi_HOST ?= $(PI_HOST)
 
 rbuild: deb-source
 	@echo "Building .deb on $(RPi_HOST)..."
