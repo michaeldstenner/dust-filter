@@ -1,0 +1,159 @@
+#!/usr/bin/env python3
+"""privacy-check -- fail if personal-data markers show up in the repo.
+
+The marker list is NOT in the repo. Patterns (case-insensitive Python
+regexes, one per line, '#' comments) are read from, in order:
+  $PRIVACY_MARKERS (a colon-separated list of files), else
+  ~/.config/privacy-markers.txt and
+  ~/.config/dust-filter/privacy-markers.txt
+With no marker file found, it says SKIPPED and exits 0.
+
+  tools/privacy-check --tree           every tracked file (make test)
+  tools/privacy-check --staged         lines added in the index (pre-commit)
+  tools/privacy-check --range A..B     patches and messages of A..B
+  tools/privacy-check --pre-push       as a git pre-push hook (stdin refs)
+  tools/privacy-check --install-hooks  install pre-commit and pre-push hooks
+"""
+import os
+import re
+import subprocess
+import sys
+
+ZERO = '0' * 40
+DEFAULT_FILES = ['~/.config/privacy-markers.txt',
+                 '~/.config/dust-filter/privacy-markers.txt']
+
+
+def git(*args, inp=None):
+    out = subprocess.run(['git', *args], input=inp, check=True,
+                         capture_output=True).stdout
+    return out.decode('utf-8', 'replace')
+
+
+def load_markers():
+    env = os.environ.get('PRIVACY_MARKERS')
+    files = env.split(':') if env else DEFAULT_FILES
+    pats = []
+    for f in files:
+        f = os.path.expanduser(f)
+        if not os.path.exists(f):
+            continue
+        for line in open(f, encoding='utf-8'):
+            line = line.strip()
+            if line and not line.startswith('#'):
+                pats.append(re.compile(line, re.I))
+    return pats
+
+
+def scan(label, text, pats):
+    hits = 0
+    for n, line in enumerate(text.splitlines(), 1):
+        for p in pats:
+            if p.search(line):
+                print(f'{label}:{n}: marker /{p.pattern}/', file=sys.stderr)
+                hits += 1
+    return hits
+
+
+def tree(pats):
+    hits = 0
+    for path in git('ls-files', '-z').split('\0'):
+        if path and os.path.isfile(path):
+            with open(path, 'rb') as fh:
+                text = fh.read().decode('utf-8', 'replace')
+            hits += scan(path, text, pats)
+    return hits
+
+
+def added(diff):
+    return '\n'.join(l for l in diff.splitlines()
+                     if l.startswith('+') and not l.startswith('+++'))
+
+
+def rev_range(label, revs, pats):
+    # Commit messages and added lines of every commit in revs.
+    return scan(label, added(git('log', '-p', '--format=+%B', *revs)), pats)
+
+
+def pre_push(pats):
+    hits = 0
+    for line in sys.stdin:
+        _, local_sha, _, remote_sha = line.split()
+        if local_sha == ZERO:
+            continue  # a delete pushes no content
+        if remote_sha == ZERO:  # new branch: what no remote has yet
+            revs = [local_sha, '--not', '--remotes']
+        else:
+            revs = [f'{remote_sha}..{local_sha}']
+        hits += rev_range('push', revs, pats)
+    return hits
+
+
+def install_hooks():
+    # A global core.hooksPath would hide .git/hooks, so install into a
+    # repo-local hooks dir whose hooks run the global hook of the same
+    # name first, then ours; then point this repo's core.hooksPath at it.
+    try:
+        glob = os.path.expanduser(
+            git('config', '--global', 'core.hooksPath').strip())
+    except subprocess.CalledProcessError:
+        glob = ''
+    gdir = os.path.abspath(git('rev-parse', '--git-dir').strip())
+    hdir = os.path.join(gdir, 'privacy-hooks')
+    os.makedirs(hdir, exist_ok=True)
+    names = set(os.listdir(glob)) if os.path.isdir(glob) else set()
+    names = {n for n in names if not n.endswith('.sample')}
+    ours = {'pre-commit': '--staged', 'pre-push': '--pre-push'}
+    for name in sorted(names | set(ours)):
+        g = os.path.join(glob, name) if glob else ''
+        lines = ['#!/bin/sh', '# written by tools/privacy-check']
+        if name == 'pre-push':
+            lines += ['in=$(mktemp); trap \'rm -f "$in"\' EXIT',
+                      'cat > "$in"']
+            redir = ' < "$in"'
+        else:
+            redir = ''
+        if g:
+            lines.append(f'if [ -x "{g}" ]; then "{g}" "$@"{redir} '
+                         '|| exit $?; fi')
+        if name in ours:
+            lines.append(f'tools/privacy-check {ours[name]}{redir}')
+        path = os.path.join(hdir, name)
+        with open(path, 'w') as fh:
+            fh.write('\n'.join(lines) + '\n')
+        os.chmod(path, 0o755)
+    git('config', '--local', 'core.hooksPath', hdir)
+    print(f'hooks in {hdir} (chaining {glob or "no global hooks"})')
+    return 0
+
+
+def main(argv):
+    if not argv or argv[0] in ('-h', '--help'):
+        print(__doc__)
+        return 0
+    if argv[0] == '--install-hooks':
+        return install_hooks()
+    pats = load_markers()
+    if not pats:
+        print('privacy-check: SKIPPED: no marker list found', file=sys.stderr)
+        return 0
+    if argv[0] == '--tree':
+        hits = tree(pats)
+    elif argv[0] == '--staged':
+        hits = scan('staged', added(git('diff', '--cached', '-U0')), pats)
+    elif argv[0] == '--range' and len(argv) == 2:
+        hits = rev_range(argv[1], [argv[1]], pats)
+    elif argv[0] == '--pre-push':
+        hits = pre_push(pats)
+    else:
+        print(__doc__, file=sys.stderr)
+        return 2
+    if hits:
+        print(f'privacy-check: FAILED: {hits} marker hit(s)', file=sys.stderr)
+        return 1
+    print(f'privacy-check: ok ({len(pats)} markers)', file=sys.stderr)
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

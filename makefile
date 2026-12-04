@@ -144,7 +144,15 @@ ensure_release_branch:
 ############################################################################
 # Custom Targets
 
-test:
+test: privacy-check
 	mkdir -p log
 	python3 -m dust_filter.core -M
 
+
+# Fails if a personal-data marker (list kept outside the repo) is in the
+# tree. tools/privacy-check --help for the hook modes.
+privacy-check:
+	tools/privacy-check --tree
+
+install-hooks:
+	tools/privacy-check --install-hooks
